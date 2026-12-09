@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scriptorium — nanokalimachos & diortex</title>
+  <style>
+    :root {
+      --bg-header: #181a1f;
+      --bg-tab: #22252c;
+      --bg-tab-hover: #2b2f38;
+      --bg-tab-active: #f8f6f1;
+      --text-light: #e6e4dd;
+      --text-muted: #9aa0aa;
+      --text-dark: #1c1e22;
+      --accent: #b8860b;
+      --border: #2e323b;
+      --header-h: 44px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      background: var(--bg-header);
+      color: var(--text-light);
+    }
+
+    /* Top Switcher Bar */
+    .topbar {
+      height: var(--header-h);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      user-select: none;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "Georgia", "Times New Roman", serif;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding-right: 12px;
+    }
+
+    .brand-mark {
+      color: var(--accent);
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 100%;
+      padding-top: 6px;
+    }
+
+    .tab {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px;
+      background: var(--bg-tab);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab:hover {
+      background: var(--bg-tab-hover);
+      color: var(--text-light);
+    }
+
+    .tab.active {
+      background: var(--bg-tab-active);
+      color: var(--text-dark);
+      font-weight: 600;
+      border-color: var(--bg-tab-active);
+    }
+
+    .tab .greek-sub {
+      font-family: "Georgia", serif;
+      font-style: italic;
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+    .tab .kbd {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(128, 128, 128, 0.18);
+      opacity: 0.75;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-light);
+      border-color: #4b5262;
+      background: var(--bg-tab);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      position: relative;
+      width: 100%;
+      height: calc(100% - var(--header-h));
+      background: #ffffff;
+    }
+
+    .tool-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+      background: #ffffff;
+    }
+
+    .tool-frame.active {
+      display: block;
+    }
+
+    /* Path Config Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(440px, 92vw);
+      background: #1f2229;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      color: var(--text-light);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .modal h2 {
+      font-size: 15px;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #14161b;
+      color: var(--text-light);
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div style="display:flex; align-items:center; height:100%;">
+      <div class="brand" title="Alexandrian Philology Tools">
+        <span class="brand-mark">ΑΒ</span>
+        <span>SCRIPTORIUM</span>
+      </div>
+      <nav class="tabs" id="tabBar" role="tablist"></nav>
+    </div>
+
+    <div class="actions">
+      <a class="icon-btn" id="openExternalBtn" href="#" target="_blank" rel="noopener" title="現在のツールを別タブで開く">
+        別タブ ↗
+      </a>
+      <button class="icon-btn" id="configBtn" type="button" title="HTMLファイルパス設定">
+        パス設定
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace"></main>
+
+  <!-- Path Settings Modal -->
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal">
+      <h2>HTMLファイルパス設定</h2>
+      <div class="field">
+        <label for="path-nanokalimachos">nanokalimachos（目録・書誌）</label>
+        <input id="path-nanokalimachos" type="text" />
+      </div>
+      <div class="field">
+        <label for="path-diortex">diortex（TeX本文校訂）</label>
+        <input id="path-diortex" type="text" />
+      </div>
+      <div class="modal-footer">
+        <button class="icon-btn" id="cancelConfigBtn" type="button">キャンセル</button>
+        <button class="btn-primary" id="saveConfigBtn" type="button">保存して再読込</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOOLS = [
+      {
+        id: "nanokalimachos",
+        label: "nanokalimachos",
+        greek: "Πίνακες",
+        defaultSrc: "./nanokalimachos.html",
+        shortcut: "1"
+      },
+      {
+        id: "diortex",
+        label: "diortex",
+        greek: "διόρθωσις",
+        defaultSrc: "./diortex.html",
+        shortcut: "2"
+      }
+    ];
+
+    const STORAGE_KEY = "scriptorium_tool_paths_v1";
+    let savedPaths = {};
+    try {
+      savedPaths = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    } catch (_) {}
+
+    const tabBar = document.getElementById("tabBar");
+    const workspace = document.getElementById("workspace");
+    const openExternalBtn = document.getElementById("openExternalBtn");
+
+    function getToolSrc(tool) {
+      return savedPaths[tool.id] || tool.defaultSrc;
+    }
+
+    // Build tabs and iframes
+    TOOLS.forEach((tool) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab";
+      btn.role = "tab";
+      btn.dataset.toolId = tool.id;
+      btn.innerHTML = `
+        <span>${tool.label}</span>
+        <span class="greek-sub">${tool.greek}</span>
+        <span class="kbd">Alt+${tool.shortcut}</span>
+      `;
+      btn.addEventListener("click", () => activateTool(tool.id));
+      tabBar.appendChild(btn);
+
+      const iframe = document.createElement("iframe");
+      iframe.className = "tool-frame";
+      iframe.id = `frame-${tool.id}`;
+      iframe.title = tool.label;
+      iframe.src = getToolSrc(tool);
+      workspace.appendChild(iframe);
+    });
+
+    function activateTool(id) {
+      const tool = TOOLS.find((t) => t.id === id) || TOOLS[0];
+
+      document.querySelectorAll(".tab").forEach((el) => {
+        const isTarget = el.dataset.toolId === tool.id;
+        el.classList.toggle("active", isTarget);
+        el.setAttribute("aria-selected", String(isTarget));
+      });
+
+      document.querySelectorAll(".tool-frame").forEach((frame) => {
+        frame.classList.toggle("active", frame.id === `frame-${tool.id}`);
+      });
+
+      openExternalBtn.href = getToolSrc(tool);
+      document.title = `${tool.label} — Scriptorium`;
+      if (location.hash !== `#${tool.id}`) {
+        history.replaceState(null, "", `#${tool.id}`);
+      }
+    }
+
+    // Keyboard shortcuts: Alt+1 / Alt+2
+    window.addEventListener("keydown", (e) => {
+      if (!e.altKey) return;
+      const matched = TOOLS.find((t) => t.shortcut === e.key);
+      if (matched) {
+        e.preventDefault();
+        activateTool(matched.id);
+      }
+    });
+
+    // Config Modal
+    const configModal = document.getElementById("configModal");
+    document.getElementById("configBtn").addEventListener("click", () => {
+      TOOLS.forEach((t) => {
+        document.getElementById(`path-${t.id}`).value = getToolSrc(t);
+      });
+      configModal.classList.add("open");
+    });
+
+    document.getElementById("cancelConfigBtn").addEventListener("click", () => {
+      configModal.classList.remove("open");
+    });
+
+    document.getElementById("saveConfigBtn").addEventListener("click", () => {
+      TOOLS.forEach((t) => {
+        const val = document.getElementById(`path-${t.id}`).value.trim();
+        savedPaths[t.id] = val || t.defaultSrc;
+        document.getElementById(`frame-${t.id}`).src = savedPaths[t.id];
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPaths));
+      configModal.classList.remove("open");
+      const currentHash = location.hash.replace("#", "");
+      activateTool(currentHash || TOOLS[0].id);
+    });
+
+    // Initialize from URL hash (#nanokalimachos or #diortex)
+    const initialId = location.hash.replace("#", "");
+    activateTool(initialId || TOOLS[0].id);
+  </script>
+</body>
+</html>

@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>提出用TeXクリーナー（水平カーソル追従＆選択連動）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 1560px;
+      margin: 14px auto;
+      padding: 0 16px;
+      background: #f4f6f9;
+      color: #212529;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.82rem;
+      align-items: center;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .badge-del {
+      background: #ffe3e3;
+      color: #c92a2a;
+      text-decoration: line-through;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+    .badge-keep {
+      background: #d3f9d8;
+      color: #2b8a3e;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+    .badge-caret-self {
+      display: inline-block;
+      width: 2.5px;
+      height: 14px;
+      background: #0d6efd;
+      vertical-align: middle;
+    }
+    .badge-caret-sync {
+      display: inline-block;
+      width: 2.5px;
+      height: 14px;
+      background: #f76707;
+      vertical-align: middle;
+    }
+    .badge-sel-sync {
+      background: rgba(247, 103, 7, 0.22);
+      border-bottom: 2px solid #f76707;
+      padding: 0 5px;
+      border-radius: 2px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+      background: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #dee2e6;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    button {
+      padding: 7px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-secondary {
+      background: #495057;
+      color: #fff;
+    }
+    .btn-secondary:hover {
+      background: #343a40;
+    }
+    .btn-success {
+      background: #198754;
+      color: #fff;
+    }
+    .btn-success:hover {
+      background: #157347;
+    }
+    .btn-outline {
+      background: #fff;
+      color: #495057;
+      border: 1px solid #ced4da;
+    }
+    .btn-outline:hover {
+      background: #f1f3f5;
+    }
+    .stats {
+      font-size: 0.82rem;
+      color: #495057;
+      background: #f8f9fa;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid #e9ecef;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: #198754;
+      font-weight: 600;
+      margin-left: auto;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: #fff;
+      border: 1px solid #ced4da;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .panel.is-focused {
+      border-color: #86b7fe;
+      box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.12);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      font-size: 0.84rem;
+      color: #495057;
+    }
+    .panel-wrapper {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 175px);
+      min-height: 480px;
+      background: #fff;
+    }
+
+    .backdrop, .editor-input {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 16px;
+      border: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.65;
+      letter-spacing: 0px;
+      tab-size: 2;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      overflow-y: scroll;
+    }
+
+    .backdrop {
+      z-index: 1;
+      pointer-events: none;
+      color: #212529;
+      background: transparent;
+    }
+    .right-backdrop {
+      background: #fcfcfd;
+    }
+
+    .editor-input {
+      z-index: 2;
+      resize: none;
+      background: transparent;
+      color: transparent;
+      caret-color: #0d6efd;
+      outline: none;
+    }
+    .editor-input::selection {
+      background: rgba(13, 110, 253, 0.22);
+      color: transparent;
+    }
+
+    .tok-del {
+      background-color: #ffe3e3;
+      color: #c92a2a;
+      text-decoration: line-through;
+      border-radius: 2px;
+    }
+    .tok-keep {
+      background-color: #ebfbee;
+      color: #2b8a3e;
+      border-bottom: 1px solid #8ce99a;
+      border-radius: 2px;
+    }
+
+    .sync-selection {
+      background-color: rgba(247, 103, 7, 0.24);
+      border-bottom: 2px solid #f76707;
+      border-radius: 2px;
+    }
+
+    .active-line-self {
+      background-color: rgba(13, 110, 253, 0.05);
+      box-shadow: -3px 0 0 rgba(13, 110, 253, 0.45);
+    }
+    .active-line-sync {
+      background-color: rgba(247, 103, 7, 0.06);
+      box-shadow: -3px 0 0 rgba(247, 103, 7, 0.55);
+    }
+
+    /* 操作側カーソル高さ計測用の透明アンカー */
+    .self-anchor {
+      display: inline-block;
+      width: 0;
+      height: 1em;
+      pointer-events: none;
+    }
+
+    /* 反対側ペインに出す連動カーソル（オレンジ色の縦線＋上部マーカー） */
+    .sync-caret {
+      position: relative;
+      display: inline-block;
+      width: 0;
+      height: 1.2em;
+      vertical-align: text-bottom;
+      pointer-events: none;
+    }
+    .sync-caret::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 0;
+      width: 2.5px;
+      height: 1.25em;
+      background-color: #f76707;
+      border-radius: 1px;
+      animation: pulseCaret 1.1s ease-in-out infinite;
+    }
+    .sync-caret::after {
+      content: "";
+      position: absolute;
+      left: -4px;
+      top: -4px;
+      width: 0;
+      height: 0;
+      border-left: 4.5px solid transparent;
+      border-right: 4.5px solid transparent;
+      border-top: 5px solid #f76707;
+    }
+    @keyframes pulseCaret {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>提出用TeXクリーナー</h1>
+    <div class="legend">
+      <span class="legend-item"><span class="badge-del">削除される文字</span></span>
+      <span class="legend-item"><span class="badge-keep">採用された修正</span></span>
+      <span class="legend-item"><span class="badge-caret-self"></span> 本物のカーソル</span>
+      <span class="legend-item"><span class="badge-caret-sync"></span> / <span class="badge-sel-sync">連動カーソル・選択</span></span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <input type="file" id="fileInput" accept=".tex,.txt" />
+    <button class="btn-secondary" onclick="copyOutput()">クリーン版をコピー</button>
+    <button class="btn-success" onclick="downloadOutput()">.texとして保存</button>
+    <button class="btn-outline" onclick="loadSample()">サンプル表示</button>
+    <span id="stats" class="stats">削除対象: 0 箇所</span>
+    <span id="status" class="status"></span>
+  </div>
+
+  <div class="grid">
+    <!-- 左ペイン -->
+    <div class="panel" id="leftPanel">
+      <div class="panel-header">
+        <span><strong>入力ソース</strong>（編集可・赤字が削除されます）</span>
+        <span id="leftCursorInfo">1行目 : 1文字目</span>
+      </div>
+      <div class="panel-wrapper" id="leftWrapper">
+        <div id="leftBackdrop" class="backdrop" aria-hidden="true"></div>
+        <textarea id="inputTex" class="editor-input" spellcheck="false" placeholder="OverleafのTeXソースをここに貼り付けるか、上の「ファイルを選択」から読み込んでください..."></textarea>
+      </div>
+    </div>
+
+    <!-- 右ペイン -->
+    <div class="panel" id="rightPanel">
+      <div class="panel-header">
+        <span><strong>クリーン版（出力結果）</strong>（選択・クリックで左と連動）</span>
+        <span id="rightCursorInfo">1行目 : 1文字目（全 0 行）</span>
+      </div>
+      <div class="panel-wrapper" id="rightWrapper">
+        <div id="rightBackdrop" class="backdrop right-backdrop" aria-hidden="true"></div>
+        <textarea id="cleanTex" class="editor-input" readonly spellcheck="false" placeholder="左にソースを入力すると、ここに提出用クリーン版が生成されます"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentFileName = "main_clean.tex";
+    let isProgrammaticScroll = false;
+
+    // ユーザーのホバー・手動スクロール優先管理フラグ
+    let isHoveredLeft = false;
+    let isHoveredRight = false;
+    let isManualScrolling = false;
+    let manualScrollTimer = null;
+
+    let state = {
+      leftText: "",
+      rightText: "",
+      leftMarks: new Uint8Array(0),
+      rightMarks: new Uint8Array(0),
+      leftToRight: new Int32Array(1),
+      rightToLeft: new Int32Array(1),
+      leftSelStart: 0,
+      leftSelEnd: 0,
+      rightSelStart: 0,
+      rightSelEnd: 0,
+      activeSide: "left"
+    };
+
+    const leftPanel = document.getElementById("leftPanel");
+    const rightPanel = document.getElementById("rightPanel");
+    const leftWrapper = document.getElementById("leftWrapper");
+    const rightWrapper = document.getElementById("rightWrapper");
+    const inputEl = document.getElementById("inputTex");
+    const leftBackdropEl = document.getElementById("leftBackdrop");
+    const cleanEl = document.getElementById("cleanTex");
+    const rightBackdropEl = document.getElementById("rightBackdrop");
+    const leftCursorInfoEl = document.getElementById("leftCursorInfo");
+    const rightCursorInfoEl = document.getElementById("rightCursorInfo");
+    const statsEl = document.getElementById("stats");
+
+    function isEscaped(text, index) {
+      let count = 0;
+      let i = index - 1;
+      while (i >= 0 && text[i] === "\\") {
+        count++;
+        i--;
+      }
+      return count % 2 === 1;
+    }
+
+    function findMatchingBrace(text, startIdx, marks) {
+      let depth = 0;
+      for (let i = startIdx; i < text.length; i++) {
+        if (marks[i] === 1) continue;
+        if (text[i] === "{" && !isEscaped(text, i)) {
+          depth++;
+        } else if (text[i] === "}" && !isEscaped(text, i)) {
+          depth--;
+          if (depth === 0) return i;
+        }
+      }
+      return -1;
+    }
+
+    function analyzeTex(text) {
+      const len = text.length;
+      const marks = new Uint8Array(len);
+      let delSpanCount = 0;
+
+      // 1. コメント行・行末コメント
+      let pos = 0;
+      while (pos < len) {
+        let lineEnd = text.indexOf("\n", pos);
+        let nextPos = lineEnd === -1 ? len : lineEnd + 1;
+        let contentEnd = lineEnd === -1 ? len : (lineEnd > pos && text[lineEnd - 1] === "\r" ? lineEnd - 1 : lineEnd);
+        const line = text.slice(pos, contentEnd);
+
+        if (/^\s*%/.test(line)) {
+          for (let i = pos; i < nextPos; i++) marks[i] = 1;
+          delSpanCount++;
+        } else {
+          for (let i = pos; i < contentEnd; i++) {
+            if (text[i] === "%" && !isEscaped(text, i)) {
+              let trimStart = i;
+              while (trimStart > pos && (text[trimStart - 1] === " " || text[trimStart - 1] === "\t")) {
+                trimStart--;
+              }
+              for (let j = trimStart; j < contentEnd; j++) marks[j] = 1;
+              delSpanCount++;
+              break;
+            }
+          }
+        }
+        pos = nextPos;
+      }
+
+      // 2. マクロ定義
+      const cmds = ["revisedmode", "revised", "revisedblock"];
+      for (const cmd of cmds) {
+        const regex = new RegExp(
+          "\\\\(?:re)?newcommand\\*?\\{\\\\" + cmd + "\\}|\\\\DeclareRobustCommand\\*?\\{\\\\" + cmd + "\\}",
+          "g"
+        );
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+          if (marks[match.index] === 1) continue;
+          let idx = match.index + match[0].length;
+          while (idx < len && (marks[idx] === 1 || text[idx] !== "{")) idx++;
+          if (idx < len) {
+            const endDef = findMatchingBrace(text, idx, marks);
+            if (endDef !== -1) {
+              let delEnd = endDef + 1;
+              while (delEnd < len && (text[delEnd] === " " || text[delEnd] === "\t")) delEnd++;
+              if (delEnd < len && text[delEnd] === "\r") delEnd++;
+              if (delEnd < len && text[delEnd] === "\n") delEnd++;
+              for (let k = match.index; k < delEnd; k++) marks[k] = 1;
+              delSpanCount++;
+              regex.lastIndex = delEnd;
+            }
+          }
+        }
+      }
+
+      // 3. \revised / \revisedblock
+      const revRegex = /\\(?:revisedblock|revised)(?![a-zA-Z])/g;
+      let changed = true;
+      while (changed) {
+        changed = false;
+        revRegex.lastIndex = 0;
+        let match;
+        while ((match = revRegex.exec(text)) !== null) {
+          if (marks[match.index] === 1) continue;
+
+          let idx1 = match.index + match[0].length;
+          while (idx1 < len && (marks[idx1] === 1 || /\s/.test(text[idx1]))) idx1++;
+          if (idx1 >= len || text[idx1] !== "{") continue;
+
+          const end1 = findMatchingBrace(text, idx1, marks);
+          if (end1 === -1) continue;
+
+          let idx2 = end1 + 1;
+          while (idx2 < len && (marks[idx2] === 1 || /\s/.test(text[idx2]))) idx2++;
+          if (idx2 >= len || text[idx2] !== "{") continue;
+
+          const end2 = findMatchingBrace(text, idx2, marks);
+          if (end2 === -1) continue;
+
+          for (let k = match.index; k <= idx2; k++) marks[k] = 1;
+          for (let k = idx2 + 1; k < end2; k++) {
+            if (marks[k] === 0) marks[k] = 2;
+          }
+          marks[end2] = 1;
+
+          delSpanCount++;
+          changed = true;
+        }
+      }
+
+      // 4. 左右対応マップ構築
+      const finalKept = [];
+      let newlineStreak = 0;
+      for (let i = 0; i < len; i++) {
+        if (marks[i] === 1) continue;
+        const ch = text[i];
+        if (ch === "\n") {
+          if (newlineStreak >= 2) continue;
+          newlineStreak++;
+        } else if (ch !== "\r") {
+          newlineStreak = 0;
+        }
+        finalKept.push({ char: ch, mark: marks[i], origIdx: i });
+      }
+
+      const rLen = finalKept.length;
+      const rightChars = new Array(rLen);
+      const rightMarks = new Uint8Array(rLen);
+      const rightToLeft = new Int32Array(rLen + 1);
+      const leftToRight = new Int32Array(len + 1);
+      leftToRight.fill(-1);
+
+      for (let r = 0; r < rLen; r++) {
+        rightChars[r] = finalKept[r].char;
+        rightMarks[r] = finalKept[r].mark;
+        const orig = finalKept[r].origIdx;
+        rightToLeft[r] = orig;
+        leftToRight[orig] = r;
+      }
+      rightToLeft[rLen] = len;
+
+      let nextRightPos = rLen;
+      for (let i = len; i >= 0; i--) {
+        if (leftToRight[i] !== -1) {
+          nextRightPos = leftToRight[i];
+        } else {
+          leftToRight[i] = nextRightPos;
+        }
+      }
+
+      state.leftText = text;
+      state.rightText = rightChars.join("");
+      state.leftMarks = marks;
+      state.rightMarks = rightMarks;
+      state.leftToRight = leftToRight;
+      state.rightToLeft = rightToLeft;
+
+      statsEl.textContent = `削除対象: ${delSpanCount} 箇所`;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderBackdrop(backdropEl, text, marks, selStart, selEnd, isOppositeSide, targetId) {
+      const len = text.length;
+      const s = Math.max(0, Math.min(len, selStart));
+      const e = Math.max(s, Math.min(len, selEnd));
+      const hasRange = s < e;
+
+      const lineStart = text.lastIndexOf("\n", s - 1) + 1;
+      let lineEnd = text.indexOf("\n", e);
+      if (lineEnd === -1) lineEnd = len;
+
+      let html = "";
+
+      function appendTokens(start, end) {
+        if (start >= end) return;
+        let cur = start;
+        while (cur < end) {
+          const m = marks[cur];
+          let next = cur + 1;
+          while (next < end && marks[next] === m) next++;
+          const chunk = escapeHtml(text.slice(cur, next));
+          if (m === 1) {
+            html += `<span class="tok-del">${chunk}</span>`;
+          } else if (m === 2) {
+            html += `<span class="tok-keep">${chunk}</span>`;
+          } else {
+            html += chunk;
+          }
+          cur = next;
+        }
+      }
+
+      appendTokens(0, lineStart);
+
+      const lineClass = isOppositeSide ? "active-line-sync" : "active-line-self";
+      html += `<span class="${lineClass}">`;
+
+      if (!isOppositeSide) {
+        // 操作側：カーソル先頭位置 s に高さ計測用の透明アンカーを置く
+        appendTokens(lineStart, s);
+        html += `<span id="${targetId}" class="self-anchor"></span>`;
+        appendTokens(s, lineEnd);
+      } else {
+        // 反対側：オレンジの連動カーソルまたは連動選択範囲を置く
+        appendTokens(lineStart, s);
+        if (hasRange) {
+          html += `<span id="${targetId}" class="sync-selection">`;
+          appendTokens(s, e);
+          html += `</span>`;
+        } else {
+          html += `<span id="${targetId}" class="sync-caret"></span>`;
+        }
+        appendTokens(e, lineEnd);
+      }
+
+      html += `</span>`;
+      appendTokens(lineEnd, len);
+
+      if (text.endsWith("\n")) {
+        html += " ";
+      }
+
+      backdropEl.innerHTML = html;
+    }
+
+    /**
+     * 反対側ペインの連動カーソルを、操作側カーソルと「全く同じ画面上の高さ(Y座標)」に揃える
+     */
+    function alignOppositeCaretHorizontally(sourceSide) {
+      // 反対側にマウスがホバーしている場合、または手動スクロール直後はユーザー操作を優先して動かさない
+      if (isManualScrolling) return;
+      if (sourceSide === "left" && isHoveredRight) return;
+      if (sourceSide === "right" && isHoveredLeft) return;
+
+      const srcTextarea = sourceSide === "left" ? inputEl : cleanEl;
+      const dstTextarea = sourceSide === "left" ? cleanEl : inputEl;
+      const dstBackdrop = sourceSide === "left" ? rightBackdropEl : leftBackdropEl;
+      const srcAnchor = document.getElementById(sourceSide === "left" ? "leftSelfAnchor" : "rightSelfAnchor");
+      const dstTarget = document.getElementById(sourceSide === "left" ? "rightSyncTarget" : "leftSyncTarget");
+
+      if (!srcAnchor || !dstTarget) return;
+
+      // 操作側カーソルの「表示領域上端からの相対Y座標」を計算
+      const visualOffsetY = srcAnchor.offsetTop - srcTextarea.scrollTop;
+
+      // 反対側の連動カーソルが同じ relative Y に来るような scrollTop を算出
+      const desiredScrollTop = dstTarget.offsetTop - visualOffsetY;
+      const maxScroll = Math.max(0, dstTextarea.scrollHeight - dstTextarea.clientHeight);
+      const clampedScrollTop = Math.max(0, Math.min(maxScroll, desiredScrollTop));
+
+      isProgrammaticScroll = true;
+      dstTextarea.scrollTop = clampedScrollTop;
+      dstBackdrop.scrollTop = clampedScrollTop;
+      requestAnimationFrame(() => { isProgrammaticScroll = false; });
+    }
+
+    function updateStatusBars() {
+      const lBefore = state.leftText.slice(0, state.leftSelStart);
+      const lLine = (lBefore.match(/\n/g) || []).length + 1;
+      const lCol = state.leftSelStart - lBefore.lastIndexOf("\n");
+      const lSelLen = state.leftSelEnd - state.leftSelStart;
+      leftCursorInfoEl.textContent = lSelLen > 0
+        ? `${lLine}行目 : ${lCol}文字目（${lSelLen}文字選択中）`
+        : `${lLine}行目 : ${lCol}文字目`;
+
+      const rBefore = state.rightText.slice(0, state.rightSelStart);
+      const rLine = (rBefore.match(/\n/g) || []).length + 1;
+      const rCol = state.rightSelStart - rBefore.lastIndexOf("\n");
+      const rSelLen = state.rightSelEnd - state.rightSelStart;
+      const rTotalLines = state.rightText ? (state.rightText.match(/\n/g) || []).length + 1 : 0;
+      rightCursorInfoEl.textContent = rSelLen > 0
+        ? `${rLine}行目 : ${rCol}文字目（${rSelLen}文字選択中 / 全 ${rTotalLines} 行）`
+        : `${rLine}行目 : ${rCol}文字目（全 ${rTotalLines} 行）`;
+
+      leftPanel.classList.toggle("is-focused", state.activeSide === "left");
+      rightPanel.classList.toggle("is-focused", state.activeSide === "right");
+    }
+
+    function syncSelection(sourceSide, shouldAlignHeight = true) {
+      state.activeSide = sourceSide;
+
+      if (sourceSide === "left") {
+        state.leftSelStart = inputEl.selectionStart || 0;
+        state.leftSelEnd = inputEl.selectionEnd || 0;
+        state.rightSelStart = state.leftToRight[state.leftSelStart] ?? 0;
+        state.rightSelEnd = state.leftToRight[state.leftSelEnd] ?? state.rightSelStart;
+      } else {
+        state.rightSelStart = cleanEl.selectionStart || 0;
+        state.rightSelEnd = cleanEl.selectionEnd || 0;
+        state.leftSelStart = state.rightToLeft[state.rightSelStart] ?? 0;
+
+        if (state.rightSelEnd > state.rightSelStart) {
+          const lastSelectedRightIdx = state.rightSelEnd - 1;
+          const lastOrigIdx = state.rightToLeft[lastSelectedRightIdx] ?? state.leftSelStart;
+          state.leftSelEnd = Math.min(state.leftText.length, lastOrigIdx + 1);
+        } else {
+          state.leftSelEnd = state.leftSelStart;
+        }
+      }
+
+      renderBackdrop(
+        leftBackdropEl,
+        state.leftText,
+        state.leftMarks,
+        state.leftSelStart,
+        state.leftSelEnd,
+        sourceSide === "right",
+        sourceSide === "right" ? "leftSyncTarget" : "leftSelfAnchor"
+      );
+      renderBackdrop(
+        rightBackdropEl,
+        state.rightText,
+        state.rightMarks,
+        state.rightSelStart,
+        state.rightSelEnd,
+        sourceSide === "left",
+        sourceSide === "left" ? "rightSyncTarget" : "rightSelfAnchor"
+      );
+
+      leftBackdropEl.scrollTop = inputEl.scrollTop;
+      leftBackdropEl.scrollLeft = inputEl.scrollLeft;
+      rightBackdropEl.scrollTop = cleanEl.scrollTop;
+      rightBackdropEl.scrollLeft = cleanEl.scrollLeft;
+
+      updateStatusBars();
+
+      if (shouldAlignHeight) {
+        alignOppositeCaretHorizontally(sourceSide);
+      }
+    }
+
+    function rebuildAll(shouldAlignHeight = true) {
+      analyzeTex(inputEl.value);
+      if (cleanEl.value !== state.rightText) {
+        cleanEl.value = state.rightText;
+      }
+      syncSelection("left", shouldAlignHeight);
+    }
+
+    // ホバー状態の監視（ホバー中は反対側への強制高さ揃えを抑制）
+    leftWrapper.addEventListener("mouseenter", () => { isHoveredLeft = true; });
+    leftWrapper.addEventListener("mouseleave", () => { isHoveredLeft = false; });
+    rightWrapper.addEventListener("mouseenter", () => { isHoveredRight = true; });
+    rightWrapper.addEventListener("mouseleave", () => { isHoveredRight = false; });
+
+    // 手動スクロール開始の検知（カーソル移動が起きるまで手動スクロールを優先）
+    function markManualScroll() {
+      isManualScrolling = true;
+      clearTimeout(manualScrollTimer);
+      manualScrollTimer = setTimeout(() => {
+        // ホバーが外れた後も少し余裕を持たせる
+      }, 200);
+    }
+
+    // クリックやキー操作など明示的なカーソル操作が来たら手動スクロール優先を解除して高さ同期を再開
+    function resumeCursorSync(side, shouldAlign = true) {
+      isManualScrolling = false;
+      syncSelection(side, shouldAlign);
+    }
+
+    document.addEventListener("selectionchange", () => {
+      if (isManualScrolling) return;
+      const activeEl = document.activeElement;
+      if (activeEl === inputEl) {
+        syncSelection("left", true);
+      } else if (activeEl === cleanEl) {
+        syncSelection("right", true);
+      }
+    });
+
+    inputEl.addEventListener("input", () => {
+      isManualScrolling = false;
+      rebuildAll(true);
+    });
+    inputEl.addEventListener("mousedown", () => resumeCursorSync("left", true));
+    inputEl.addEventListener("mouseup", () => resumeCursorSync("left", true));
+    inputEl.addEventListener("keyup", () => resumeCursorSync("left", true));
+
+    cleanEl.addEventListener("mousedown", () => resumeCursorSync("right", true));
+    cleanEl.addEventListener("mouseup", () => resumeCursorSync("right", true));
+    cleanEl.addEventListener("keyup", () => resumeCursorSync("right", true));
+
+    // ホイール・手動スクロール時はユーザー操作を優先して割合連動
+    inputEl.addEventListener("wheel", markManualScroll, { passive: true });
+    cleanEl.addEventListener("wheel", markManualScroll, { passive: true });
+
+    inputEl.addEventListener("scroll", () => {
+      leftBackdropEl.scrollTop = inputEl.scrollTop;
+      leftBackdropEl.scrollLeft = inputEl.scrollLeft;
+
+      if (isProgrammaticScroll) return;
+      markManualScroll();
+      isProgrammaticScroll = true;
+      const leftMax = inputEl.scrollHeight - inputEl.clientHeight;
+      const rightMax = cleanEl.scrollHeight - cleanEl.clientHeight;
+      if (leftMax > 0 && rightMax > 0) {
+        const ratio = inputEl.scrollTop / leftMax;
+        cleanEl.scrollTop = ratio * rightMax;
+        rightBackdropEl.scrollTop = cleanEl.scrollTop;
+      }
+      requestAnimationFrame(() => { isProgrammaticScroll = false; });
+    });
+
+    cleanEl.addEventListener("scroll", () => {
+      rightBackdropEl.scrollTop = cleanEl.scrollTop;
+      rightBackdropEl.scrollLeft = cleanEl.scrollLeft;
+
+      if (isProgrammaticScroll) return;
+      markManualScroll();
+      isProgrammaticScroll = true;
+      const rightMax = cleanEl.scrollHeight - cleanEl.clientHeight;
+      const leftMax = inputEl.scrollHeight - inputEl.clientHeight;
+      if (rightMax > 0 && leftMax > 0) {
+        const ratio = cleanEl.scrollTop / rightMax;
+        inputEl.scrollTop = ratio * leftMax;
+        leftBackdropEl.scrollTop = inputEl.scrollTop;
+      }
+      requestAnimationFrame(() => { isProgrammaticScroll = false; });
+    });
+
+    // ファイル読み込み
+    document.getElementById("fileInput").addEventListener("change", function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentFileName = file.name.replace(/\.tex$/i, "_clean.tex");
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        inputEl.value = ev.target.result;
+        inputEl.focus();
+        inputEl.setSelectionRange(0, 0);
+        isManualScrolling = false;
+        rebuildAll(true);
+        showStatus(`「${file.name}」を読み込みました`);
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+
+    function showStatus(msg) {
+      const el = document.getElementById("status");
+      el.textContent = msg;
+      setTimeout(() => { el.textContent = ""; }, 3000);
+    }
+
+    function copyOutput() {
+      if (!state.rightText) return;
+      navigator.clipboard.writeText(state.rightText).then(() => {
+        showStatus("クリーン版をクリップボードにコピーしました");
+      });
+    }
+
+    function downloadOutput() {
+      if (!state.rightText) return;
+      const blob = new Blob([state.rightText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = currentFileName;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadSample() {
+      inputEl.value = `\\documentclass{article}
+\\usepackage{color, ulem, cancel}
+
+\\newcommand{\\revisedmode}{2} % 0: 修正前のみ, 1: 修正後のみ
+\\DeclareRobustCommand{\\revised}[2]{%
+  \\ifcase\\revisedmode #1\\or #2\\fi
+}
+\\renewcommand{\\revisedmode}{2} % 修正前後の比較
+
+\\begin{document}
+
+% このコメント行は丸ごと削除されます
+従来の手法では精度が 82.5\\% に留まっていた．% パーセント記号は残る
+
+\\revised{本研究では新しいアルゴリズムを提案する．}{本研究では\\textbf{リアルタイム処理が可能}な新しいアルゴリズムを提案する．}
+
+\\revisedblock{
+  旧モデルの実験結果は以下の通りである．
+}{
+  新モデルの実験結果は以下の通りであり，従来比で大幅に向上した．
+}
+
+\\end{document}`;
+      inputEl.focus();
+      inputEl.setSelectionRange(0, 0);
+      isManualScrolling = false;
+      rebuildAll(true);
+    }
+
+    rebuildAll(false);
+  </script>
+</body>
+</html>
