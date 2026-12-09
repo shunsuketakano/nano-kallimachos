@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Scriptorium — nanokalimachos & diortex</title>
+  <title>Scriptorium — nanokallimachos & diortex</title>
   <style>
     :root {
       --bg-header: #181a1f;
@@ -260,8 +260,8 @@
     <div class="modal">
       <h2>HTMLファイルパス設定</h2>
       <div class="field">
-        <label for="path-nanokalimachos">nanokalimachos（目録・書誌）</label>
-        <input id="path-nanokalimachos" type="text" />
+        <label for="path-nanokallimachos">nanokallimachos（目録・書誌）</label>
+        <input id="path-nanokallimachos" type="text" />
       </div>
       <div class="field">
         <label for="path-diortex">diortex（TeX本文校訂）</label>
@@ -277,10 +277,10 @@
   <script>
     const TOOLS = [
       {
-        id: "nanokalimachos",
-        label: "nanokalimachos",
+        id: "nanokallimachos",
+        label: "nanokallimachos",
         greek: "Πίνακες",
-        defaultSrc: "./nanokalimachos.html",
+        defaultSrc: "./nanokallimachos.html",
         shortcut: "1"
       },
       {
@@ -384,7 +384,7 @@
       activateTool(currentHash || TOOLS[0].id);
     });
 
-    // Initialize from URL hash (#nanokalimachos or #diortex)
+    // Initialize from URL hash (#nanokallimachos or #diortex)
     const initialId = location.hash.replace("#", "");
     activateTool(initialId || TOOLS[0].id);
   </script>
